@@ -135,7 +135,7 @@ For 8 elements, the closed-form LCMV takes about 10 to 90 µs per scenario in MA
 
 ### Web interface
 
-The interface lets the user choose the array (uniform λ/2 with the step 2 network, or non-uniform with the step 3 network), the number of jammers and every direction. It draws the element positions to scale, the patterns of the network and of LCMV, and their metrics. Details: [`INTERFACE/`](INTERFACE/).
+The interface lets the user choose the array (uniform λ/2 with the step 2 network, or non-uniform with the step 3 network), the number of jammers and every direction. It draws the element positions to scale, the patterns of the network and of LCMV, and their metrics. For the non-uniform array, a panel explains how the element distances were optimized and how good they are. Details: [`INTERFACE/`](INTERFACE/).
 
 ## Repository structure
 

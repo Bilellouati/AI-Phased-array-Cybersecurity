@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import PatternChart from "@/components/PatternChart";
 import PolarChart from "@/components/PolarChart";
 import ArrayGeometry from "@/components/ArrayGeometry";
+import PositionDesign from "@/components/PositionDesign";
 import { COLORS, Config, ModelInfo, RunResponse } from "@/components/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -127,9 +128,10 @@ export default function Home() {
           <div className="array-draw">
             <ArrayGeometry model={model} scaleLength={scaleLength} />
             <div className="hint" style={{ textAlign: "center" }}>
-              Element positions to scale (same scale for both arrays). Gaps in wavelengths (λ = {model.wavelength_cm.toFixed(0)} cm at {(model.frequency_hz / 1e9).toFixed(0)} GHz) and in centimetres.
-            </div>
-          </div>
+              Element positions to scale (same scale for both arrays). Gaps in wavelengths (λ = {model.wavelength_cm.toFixed(0)} cm at {(model.frequency_hz / 1e9).toFixed(0)} GHz) and in centimetres.
+            </div>
+          </div>
+          {model.geometry !== "uniform" && <PositionDesign model={model} />}
         </section>
       )}
 

@@ -9,7 +9,7 @@ A web page to test a trained network on any scenario. You choose the antenna arr
 ```
 INTERFACE/
 ├── backend/      FastAPI: main.py, lcmv/ (Python LCMV solver), model/ (exported networks)
-└── frontend/     Next.js: app/page.tsx, components/PatternChart.tsx, PolarChart.tsx, ArrayGeometry.tsx
+└── frontend/     Next.js: app/page.tsx, components/PatternChart.tsx, PolarChart.tsx, ArrayGeometry.tsx, PositionDesign.tsx
 ```
 
 ## How it works
@@ -38,7 +38,7 @@ INTERFACE/
 | Uniform | step 2 | 0, 0.5, 1, …, 3.5 (equal gaps of 0.5λ) | 3.5λ (35 cm at 3 GHz) | 8° |
 | Non-uniform | step 3 | 0, 0.5, 1.66, 2.22, 3.93, 5.12, 6.23, 7 (optimized) | 7λ (70 cm at 3 GHz) | 4° |
 
-The non-uniform positions are not random: `STEP3_FCNN_LCMV_NON_UNIFORM/OPTIMIZE_ELEMENT_POSITIONS.m` chose them to keep a high SINR when jammers are close to the user. The page adapts to the chosen network: number of jammers, angular range and minimum separation come from its exported file.
+The non-uniform positions are not random: `STEP3_FCNN_LCMV_NON_UNIFORM/OPTIMIZE_ELEMENT_POSITIONS.m` chose them to keep a high SINR when jammers are close to the user. Under the non-uniform array, the panel **How were these distances computed?** explains the optimization (LCMV on random scenarios, SINR score, `fminsearch` on the gaps), shows how each position follows from the gaps, and summarizes the robustness study (`STUDY_POSITION_ROBUSTNESS.m`). The page adapts to the chosen network: number of jammers, angular range and minimum separation come from its exported file.
 
 The step-1 network is used only when neither the step-2 nor the step-3 file exists. To choose the networks explicitly, set for example `FCNN_MODELS=step2,step3` or `FCNN_MODELS=step1` before starting the backend.
 

@@ -148,3 +148,28 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .array-card .seg-2 button { padding: 11px 0; font-size: 14px; }
 .array-draw { min-width: 0; }
 @media (max-width: 980px) { .array-card { grid-template-columns: 1fr; } }
+
+/* how the non-uniform positions were computed */
+.design { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; }
+.design summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--brand); list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+.design summary::-webkit-details-marker { display: none; }
+.design summary::before { content: "▸"; transition: transform .2s; display: inline-block; }
+.design[open] summary::before { transform: rotate(90deg); }
+.design-intro { font-size: 13.5px; line-height: 1.6; margin: 12px 0 14px; }
+.design-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.design-step { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--bg-soft); }
+.design-step b { font-size: 13.5px; }
+.design-step p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.design-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--brand); }
+.design-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 26px; margin-top: 18px; }
+.design h3 { margin: 0 0 8px; font-size: 14px; }
+.design-formula { font-family: "Cambria Math", Cambria, serif; font-size: 16px; margin: 4px 0 6px; }
+.design-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+.design-table th, .design-table td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; }
+.design-table th { background: var(--bg-soft); font-weight: 600; }
+.design-table td:first-child { text-align: left; white-space: nowrap; color: var(--muted); }
+.design-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.design-check { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.design-val { font-size: 20px; font-weight: 800; color: #0891b2; }
+.design-lab { font-size: 12.5px; font-weight: 600; }
+@media (max-width: 980px) { .design-steps, .design-cols { grid-template-columns: 1fr; } }
