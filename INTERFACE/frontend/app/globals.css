@@ -142,3 +142,9 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .slogan b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.3px; color: #9f1239; }
 .slogan span { display: block; font-size: 12.5px; color: #be185d; margin-top: 2px; opacity: .85; }
 @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.14); opacity: .7; } }
+
+/* ---- antenna array ---- */
+.array-card { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: center; margin-bottom: 22px; }
+.array-card .seg-2 button { padding: 11px 0; font-size: 14px; }
+.array-draw { min-width: 0; }
+@media (max-width: 980px) { .array-card { grid-template-columns: 1fr; } }

@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import PatternChart from "@/components/PatternChart";
 import PolarChart from "@/components/PolarChart";
-import { COLORS, Config, RunResponse } from "@/components/types";
+import ArrayGeometry from "@/components/ArrayGeometry";
+import { COLORS, Config, ModelInfo, RunResponse } from "@/components/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const DEFAULT_JAMMERS = ["-40", "30", "-15", "50"];
@@ -19,13 +20,22 @@ export default function Home() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [res, setRes] = useState<RunResponse | null>(null);
   const [view, setView] = useState<"cart" | "polar">("cart");
+  const [modelKey, setModelKey] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API}/api/config`).then((r) => r.json()).then((c) => { setCfg(c); setOnline(true); }).catch(() => setOnline(false));
+    fetch(`${API}/api/config`).then((r) => r.json())
+      .then((c: Config) => { setCfg(c); setModelKey(c.default); setOnline(true); })
+      .catch(() => setOnline(false));
   }, []);
 
-  const lo = cfg?.theta_min ?? -60, hi = cfg?.theta_max ?? 60, minSep = cfg?.min_separation ?? 5;
-  const kMax = cfg?.k_max ?? 1;
+  // the chosen network and the array it was trained on
+  const model: ModelInfo | undefined = cfg?.models.find((m) => m.key === modelKey) ?? cfg?.models[0];
+  const scaleLength = Math.max(...(cfg?.models.map((m) => m.length_wavelengths) ?? [7]));
+  const lo = model?.theta_min ?? -60, hi = model?.theta_max ?? 60, minSep = model?.min_separation ?? 5;
+  const kMax = model?.k_max ?? 1;
+
+  // another array: the previous pattern no longer applies
+  const chooseModel = (key: string) => { if (key !== modelKey) { setModelKey(key); setRes(null); setServerError(null); } };
 
   // never ask the network for more jammers than it was trained with
   useEffect(() => { if (k > kMax) setK(kMax); }, [k, kMax]);
@@ -52,7 +62,7 @@ export default function Home() {
     try {
       const r = await fetch(`${API}/api/run`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ theta_desired: Number(desired), jammers: jam.slice(0, k).map(Number) }),
+        body: JSON.stringify({ theta_desired: Number(desired), jammers: jam.slice(0, k).map(Number), model: model?.key }),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Invalid request.");
@@ -81,11 +91,11 @@ export default function Home() {
         </div>
         <div className="chips">
           <span className="chip"><span className={`status-dot ${online ? "ok" : online === false ? "bad" : ""}`} />API <b>{online ? "online" : online === false ? "offline" : "…"}</b></span>
-          <span className="chip"><b>{cfg?.num_elements ?? 8}</b> elements · λ/{(1 / (cfg?.spacing_wavelengths ?? 0.5)).toFixed(0)} · <b>{((cfg?.frequency_hz ?? 3e9) / 1e9).toFixed(0)} GHz</b></span>
-          <span className="chip">Jammer power <b>{cfg ? 10 * Math.log10(cfg.jammer_power / cfg.noise_power) : 20} dB</b> above noise</span>
-          {cfg?.model_name && (
-            <span className="chip" title={cfg.layer_sizes ? `Layers ${cfg.layer_sizes.join(" → ")}, ${cfg.num_parameters} parameters` : undefined}>
-              Network <b>{cfg.model_name}</b>
+          <span className="chip"><b>{model?.num_elements ?? 8}</b> elements · <b>{model?.label.toLowerCase() ?? "uniform"}</b> · <b>{((model?.frequency_hz ?? 3e9) / 1e9).toFixed(0)} GHz</b></span>
+          <span className="chip">Jammer power <b>{model ? 10 * Math.log10(model.jammer_power / model.noise_power) : 20} dB</b> above noise</span>
+          {model?.model_name && (
+            <span className="chip" title={`Layers ${model.layer_sizes.join(" → ")}, ${model.num_parameters} parameters`}>
+              Network <b>{model.model_name}</b>
             </span>
           )}
         </div>
@@ -95,8 +105,33 @@ export default function Home() {
         <h2>Neutralise jammers with a neural-network beamformer</h2>
         <p>Choose how many jammers attack the array, give their directions, and compare the radiation pattern produced by the
           trained neural network with the classical LCMV solution.</p>
-        <div className="steps"><span>1 · Number of jammers</span><span>2 · Angles</span><span>3 · Run neural network</span></div>
+        <div className="steps"><span>1 · Antenna array</span><span>2 · Jammers and angles</span><span>3 · Run neural network</span></div>
       </section>
+
+      {/* ------------------------------------------------ antenna array */}
+      {cfg && model && (
+        <section className="card array-card">
+          <div className="array-side">
+            <h2>Antenna array</h2>
+            <div className="seg seg-2" style={{ gridTemplateColumns: `repeat(${cfg.models.length}, 1fr)` }}>
+              {cfg.models.map((m) => (
+                <button key={m.key} className={m.key === model.key ? "on" : ""} onClick={() => chooseModel(m.key)}>{m.label}</button>
+              ))}
+            </div>
+            <div className="hint" style={{ marginTop: 10 }}>
+              {model.geometry === "uniform"
+                ? <>Equal gaps of {model.gaps_wavelengths[0].toFixed(2)}λ. Short array, wide beam: directions must be at least <b>{model.min_separation}°</b> apart.</>
+                : <>Unequal gaps, <b>optimized</b> for jammers close to the user (not random). Twice as long, beam twice as narrow, no grating lobes: directions can be <b>{model.min_separation}°</b> apart.</>}
+            </div>
+          </div>
+          <div className="array-draw">
+            <ArrayGeometry model={model} scaleLength={scaleLength} />
+            <div className="hint" style={{ textAlign: "center" }}>
+              Element positions to scale (same scale for both arrays). Gaps in wavelengths (λ = {model.wavelength_cm.toFixed(0)} cm at {(model.frequency_hz / 1e9).toFixed(0)} GHz) and in centimetres.
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="grid">
         {/* ------------------------------------------------ controls */}
@@ -113,7 +148,7 @@ export default function Home() {
                         onClick={() => setK(n)}>{n}</button>
               ))}
             </div>
-            {kMax < 4 && <div className="hint">This network was trained with {kMax} jammer{kMax > 1 ? "s" : ""}. More jammers come with step 2.</div>}
+            {kMax < 4 && <div className="hint">This network was trained with {kMax} jammer{kMax > 1 ? "s" : ""}.</div>}
           </div>
 
           <div className="field">
@@ -211,11 +246,14 @@ export default function Home() {
                   ))}
                   <tr><td>Worst null</td><td className="num">{fmtDb(res.fcnn.worst_null_db)}</td><td className="num">{fmtDb(res.lcmv.worst_null_db)}</td></tr>
                   <tr><td>Output SINR</td><td className="num">{res.fcnn.sinr_db.toFixed(2)} dB</td><td className="num">{res.lcmv.sinr_db.toFixed(2)} dB</td></tr>
+                  <tr><td>Beam maximum at</td><td className="num">{res.fcnn.peak_theta.toFixed(1)}°</td><td className="num">{res.lcmv.peak_theta.toFixed(1)}°</td></tr>
+                  <tr><td>Level toward user vs. maximum</td><td className="num">{res.fcnn.user_vs_peak_db.toFixed(2)} dB</td><td className="num">{res.lcmv.user_vs_peak_db.toFixed(2)} dB</td></tr>
                 </tbody>
               </table>
               <div className="note">
                 Patterns are normalised to their own maximum.
                 Null depths are the response toward each jammer with unit gain toward the user (0 dB).
+                A level toward the user well below 0 dB means the beam maximum has moved away from the user to null a close jammer.
               </div>
             </div>
           )}
