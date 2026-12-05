@@ -100,6 +100,20 @@ Results are on the 2,036 test combinations.
 
 LCMV has a closed-form solution in this setting, so this step evaluates accuracy rather than speed. Latency gains are expected in scenarios without a closed-form solution, such as phase-only or quantized excitations and sidelobe-constrained synthesis.
 
+## Dataset size
+
+`STUDY_DATASET_SIZE.m` trains the same network on nested subsets of the training set and evaluates every network on the same 2,036 test pairs. The validation set shrinks in the same ratio. Smaller sets are trained for more epochs, so that every size gets the same number of gradient updates (2000 epochs / fraction, at most 10,000 epochs).
+
+| Training examples | Share of the set | Median null | Null ≤ −40 dB | Median SINR loss |
+|---|---|---|---|---|
+| 475 | 5 % | −39.1 dB | 45.8 % | 0.39 dB |
+| 950 | 10 % | −48.2 dB | 83.2 % | 0.05 dB |
+| 2,375 | 25 % | −46.0 dB | 78.4 % | 0.08 dB |
+| **4,750** | **50 %** | **−55.1 dB** | **98.8 %** | **0.009 dB** |
+| 9,500 | 100 % | −55.4 dB | 99.2 % | 0.009 dB |
+
+**Half of the training set is enough:** with 4,750 examples, the median null is within 0.3 dB of the full set and the success rate within 0.5 point. Below that, the nulls degrade quickly. (Early stopping ended the 2,375-example training at epoch 2,087 of 8,000, with its best validation loss at epoch 1,487. This explains why it is below the 950-example network.)
+
 ## Files
 
 | File | Role |
@@ -116,3 +130,9 @@ LCMV has a closed-form solution in this setting, so this step evaluates accuracy
 | `PLOT_FCNN_RESULTS.m` | Training curve, patterns, weights, distributions, null-depth map |
 | `WRITE_FCNN_OUTPUT.m` | Result files and figures |
 | `GENERATE_LCMV_ARRAY_GEOMETRY.m`, `COMPUTE_LCMV_*.m` | LCMV beamformer and array model |
+| `TEST_FCNN_ANGLES.m` | One-cell test: choose θ_d and θ_i, compare FCNN and LCMV (Ctrl+Enter) |
+| `PLOT_WEIGHT_EXAMPLES.m`, `PLOT_WEIGHT_COMPARISON.m` | Pictures of the LCMV and FCNN weights (best, median, worst test pair) |
+| `STUDY_DATASET_SIZE.m`, `SUBSAMPLE_FCNN_SET.m` | Performance versus the number of training examples |
+| `EXPORT_FCNN_MODEL.m` | Export of the trained network for the web interface |
+
+The scripts after `MAIN_FCNN_LCMV.m` read `OUTPUT/FCNN_RESULTS.mat`, so run `MAIN_FCNN_LCMV` first. They never modify the MAIN results.
