@@ -46,18 +46,21 @@ The weights must be computed with very low latency, as the scenario evolves.
 2. **Train the model.** A fully connected neural network (FCNN) learns the mapping from the directions to the weights.
 3. **Evaluate on unseen scenarios.** The network is compared with LCMV on scenarios never used in training: gain toward the user, null depth toward each jammer, output SINR and computation time.
 
-All experiments use the same fixed setup: a linear array of 8 isotropic elements with λ/2 spacing at 3 GHz, directions in [−60°, 60°], jammers 20 dB above noise.
+All experiments share the same scenario: a linear array of 8 isotropic elements at 3 GHz, directions in [−60°, 60°], each jammer 20 dB above noise. Steps 1 and 2 use a uniform λ/2 array; step 3 replaces it with an optimized non-uniform array.
 
-## Progress
+## How the work progresses
 
-| Stage | Content | Status |
-|---|---|---|
-| Reference beamformer | LCMV for linear and planar arrays | Done |
-| Step 1 | FCNN learning LCMV, 1 jammer | Done |
-| Step 2 | One FCNN for 1 to 4 jammers, physics-informed loss | Done |
-| Dataset size | Minimum training set that keeps the best accuracy (steps 1 and 2) | Done |
-| Web interface | Live comparison of the trained network with LCMV | Done |
-| Next | Moving threats, hardware constraints, planar arrays, secrecy metrics | Planned |
+Each step answers one question, and its limits motivate the next one.
+
+| Step | Question | Answer | Leads to |
+|---|---|---|---|
+| Reference | What are the optimal weights? | LCMV, closed form, exact nulls | Labels for every network |
+| 1 | Can a network learn LCMV for one jammer? | Yes: median null −55 dB, SINR loss 0.01 dB | More jammers |
+| 2 | Can one network handle 1 to 4 jammers? | Yes, with sorted jammer slots and a physics-informed loss: median worst null −51 dB | Jammers close to the user are excluded (≥ 8° apart) |
+| 3 | What happens when jammers are close to the user? | The λ/2 array cannot separate them; an optimized non-uniform array can, and the network needs steering-vector inputs to learn it | Harder settings where the classical solver is iterative |
+| Next | Where does a network pay off? | Phase-only or quantized weights, broadened nulls, planar arrays, secrecy objective | |
+
+In parallel, a dataset-size study measures how much training data each step needs, and a web interface compares the trained networks with LCMV on any scenario.
 
 ## Results
 
@@ -91,9 +94,33 @@ Median worst null on 12,000 test scenarios (the worst null is the shallowest nul
 
 The physics-informed loss deepens the nulls by 2 to 3 dB for every K. Details: [`STEP2_FCNN_LCMV_MULTI_JAMMER/`](STEP2_FCNN_LCMV_MULTI_JAMMER/).
 
+### Step 3: close jammers and a non-uniform array
+
+The main lobe of the 8-element λ/2 array is about 13° wide. When a jammer is a few degrees from the user, LCMV must move the beam away from the user to null it, and the SINR drops. A longer array has a narrower beam, but equal gaps larger than λ/2 create grating lobes. Step 3 therefore uses 8 elements over 7λ with unequal gaps:
+
+| Gap | 1–2 | 2–3 | 3–4 | 4–5 | 5–6 | 6–7 | 7–8 |
+|---|---|---|---|---|---|---|---|
+| λ | 0.50 | 1.16 | 0.56 | 1.71 | 1.19 | 1.11 | 0.77 |
+| cm (3 GHz) | 5.0 | 11.6 | 5.6 | 17.1 | 11.9 | 11.1 | 7.7 |
+
+The positions are optimized with the LCMV signal model: `fminsearch` from 8 starting arrays maximizes the mean SINR plus the mean of the worst 10 % over random scenarios with directions down to 4° apart. A robustness study checks the result against restarts, element position errors, other array lengths, 300 random arrays and a minimum-redundancy array. It is a good local optimum, not a proven global one.
+
+With close jammers (a pair less than 8° apart), LCMV on the non-uniform array raises the median SINR from 4.95 to 7.49 dB and keeps the beam on the user in 83 % of the cases instead of 34 %. The cost on well-separated scenarios is 0.6 dB.
+
+On this long, irregular array, the weights change quickly with the angles, and a network given only sin θ and cos θ learns them poorly. Giving it the steering-vector phases 2π·xₙ·sin θ of every element (94 inputs instead of 14) solves most of the problem. Median worst null of FCNN-PHYSICS on 12,000 test scenarios:
+
+| Jammers K | sin/cos inputs (14) | Steering inputs (94) |
+|---|---|---|
+| 1 | −43.2 dB | **−51.1 dB** |
+| 2 | −29.4 dB | **−41.0 dB** |
+| 3 | −21.9 dB | **−31.7 dB** |
+| 4 | −16.0 dB | **−24.1 dB** |
+
+The network follows LCMV for one or two close jammers, but not yet for three or four. Details: [`STEP3_FCNN_LCMV_NON_UNIFORM/`](STEP3_FCNN_LCMV_NON_UNIFORM/).
+
 ### How much training data is needed?
 
-Each step includes a study that retrains the same network on smaller subsets of the training set. Every network is evaluated on the same test set.
+Steps 1 and 2 include a study that retrains the same network on smaller subsets of the training set. Every network is evaluated on the same test set.
 
 - **Step 1:** half of the training set (4,750 examples) gives the same accuracy as the full set: −55.1 dB against −55.4 dB.
 - **Step 2:** the answer depends on K.
@@ -104,7 +131,11 @@ Each step includes a study that retrains the same network on smaller subsets of 
 
 ### Computation time
 
-For 8 elements, the closed-form LCMV takes about 10 to 30 µs per scenario in MATLAB. The network is faster only in batch mode for one jammer (5 µs against 9 µs per scenario). The benefit of the learned approach is expected for problems without a closed-form solution, where the classical optimizer is iterative: phase-only or quantized weights, broadened nulls and planar arrays.
+For 8 elements, the closed-form LCMV takes about 10 to 90 µs per scenario in MATLAB. The network is faster only in batch mode for some cases (for one jammer in step 1: 5 µs against 9 µs per scenario). The benefit of the learned approach is expected for problems without a closed-form solution, where the classical optimizer is iterative: phase-only or quantized weights, broadened nulls and planar arrays.
+
+### Web interface
+
+The interface lets the user choose the array (uniform λ/2 with the step 2 network, or non-uniform with the step 3 network), the number of jammers and every direction. It draws the element positions to scale, the patterns of the network and of LCMV, and their metrics. Details: [`INTERFACE/`](INTERFACE/).
 
 ## Repository structure
 
@@ -113,13 +144,16 @@ For 8 elements, the closed-form LCMV takes about 10 to 30 µs per scenario in MA
 | [`LCMV_REFERENCE/`](LCMV_REFERENCE/) | Reference LCMV beamformer for linear and planar arrays | `MAIN_LCMV_ARRAY.m` |
 | [`STEP1_FCNN_LCMV/`](STEP1_FCNN_LCMV/) | Step 1: FCNN learning LCMV for one jammer | `MAIN_FCNN_LCMV.m` |
 | [`STEP2_FCNN_LCMV_MULTI_JAMMER/`](STEP2_FCNN_LCMV_MULTI_JAMMER/) | Step 2: one FCNN for 1 to 4 jammers, MSE and physics-informed losses | `MAIN_FCNN_LCMV_MULTI_JAMMER.m` |
+| [`TEST_ARRAY_GEOMETRY/`](TEST_ARRAY_GEOMETRY/) | LCMV study of close jammers for three array geometries (motivation of step 3) | `TEST_ARRAY_GEOMETRY.m` |
+| [`STEP3_FCNN_LCMV_NON_UNIFORM/`](STEP3_FCNN_LCMV_NON_UNIFORM/) | Step 3: optimized non-uniform array, FCNN with steering-vector inputs | `MAIN_FCNN_LCMV_NON_UNIFORM.m` |
 | [`INTERFACE/`](INTERFACE/) | Web interface: FastAPI backend and Next.js frontend | see its README |
 
-Each step folder also contains:
+Each step folder has its own README and also contains:
 - `TEST_FCNN_ANGLES.m`: test any user and jammer directions in one cell;
 - `PLOT_WEIGHT_EXAMPLES.m`: pictures of the predicted and LCMV weights;
-- `STUDY_DATASET_SIZE.m`: the dataset-size study;
 - `EXPORT_FCNN_MODEL.m`: export of the trained network for the interface.
+
+Steps 1 and 2 include `STUDY_DATASET_SIZE.m` (dataset-size study). Step 3 includes `OPTIMIZE_ELEMENT_POSITIONS.m`, `STUDY_POSITION_ROBUSTNESS.m` and `COMPARE_WITH_UNIFORM_ARRAY.m`.
 
 ## Getting started
 
@@ -131,6 +165,10 @@ MAIN_FCNN_LCMV                  % about 5 minutes
 
 cd ../STEP2_FCNN_LCMV_MULTI_JAMMER
 MAIN_FCNN_LCMV_MULTI_JAMMER     % about 50 minutes
+
+cd ../STEP3_FCNN_LCMV_NON_UNIFORM
+MAIN_FCNN_LCMV_NON_UNIFORM      % about 70 minutes
+COMPARE_WITH_UNIFORM_ARRAY      % needs the step 2 results
 ```
 
 Every folder is self-contained. Each `MAIN_*.m` script defines all its parameters at the top and regenerates its dataset, trained networks, figures and result files in `OUTPUT/`. The other scripts of a folder read these results, so run the MAIN script first.
@@ -144,8 +182,9 @@ To run the web interface, follow [`INTERFACE/README.md`](INTERFACE/README.md).
 - [x] One network for multiple jammers (1 to 4), physics-informed loss
 - [x] Training-set size study
 - [x] Web interface for live comparison with LCMV
-- [ ] Moving threats and broadened nulls for uncertain directions
+- [x] Close jammers: optimized non-uniform array and steering-vector inputs
 - [ ] Hardware constraints: phase-only and quantized excitations
+- [ ] Moving threats and broadened nulls for uncertain directions
 - [ ] Security metrics: secrecy rate against eavesdroppers
 - [ ] Planar arrays
 
